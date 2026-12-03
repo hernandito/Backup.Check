@@ -1,0 +1,94 @@
+name: release
+
+# Releases the plugin automatically on every push to main, so updating is just:
+#   edit files -> change <!ENTITY version "..."> and add ###<version> notes in the .plg -> commit -> push.
+#
+# What it does (no manual MD5 tool or tag needed):
+#   1. Checks the newest ###<version> entry in <CHANGES> matches the version line (stops if not).
+#   2. Recomputes every <MD5> from the file its <URL>&src;/...</URL> names, exactly as GitHub serves it.
+#   3. Commits the .plg back to main when an MD5 changed ([skip ci], so this doesn't loop).
+#      -> After a push, pull once in GitHub Desktop before your next push.
+#   4. Creates and pushes the version tag, because the .plg downloads its files from that tag.
+#
+# One-time repo setting: Settings > Actions > General > Workflow permissions > "Read and write permissions".
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check release notes, refresh MD5s
+        id: plg
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, hashlib, os, re, sys, xml.dom.minidom
+          plgs = [p for p in glob.glob("*.plg")]
+          if len(plgs) != 1:
+              sys.exit(f"::error::expected exactly one .plg at the repo root, found {plgs}")
+          plg = plgs[0]
+          text = open(plg, encoding="utf-8").read().replace("\r\n", "\n")
+          m = re.search(r'<!ENTITY\s+version\s+"([^"]+)"', text)
+          if not m:
+              sys.exit("::error::no <!ENTITY version \"...\"> in " + plg)
+          version = m.group(1)
+          changes = re.search(r"<CHANGES>(.*?)</CHANGES>", text, re.S)
+          first = re.search(r"^###\s*(\S+)", changes.group(1) if changes else "", re.M)
+          if not first:
+              sys.exit(f"::error::no ###{version} release notes in <CHANGES>")
+          if first.group(1) != version:
+              sys.exit(f"::error::the newest release notes are ###{first.group(1)} but the version is {version}: change the version line to {first.group(1)} (or put ###{version} first)")
+          changed = 0
+          def fix(mm):
+              global changed
+              path = mm.group(2)
+              if not os.path.isfile(path):
+                  sys.exit(f"::error::{plg} downloads {path}, which is not in the repo")
+              md5 = hashlib.md5(open(path, "rb").read()).hexdigest()
+              if md5 != mm.group(3):
+                  changed += 1
+                  print(f"  {md5}  {path}")
+              return mm.group(1) + md5 + mm.group(4)
+          new = re.sub(r"(<URL>&src;/([^<]+)</URL><MD5>)([0-9a-fA-F]{32})(</MD5>)", fix, text)
+          try:
+              xml.dom.minidom.parseString(new.encode("utf-8"))
+          except Exception as e:
+              sys.exit(f"::error::{plg} is not valid XML: {e}")
+          if new != text:
+              open(plg, "w", encoding="utf-8", newline="\n").write(new)
+          print(f"{plg} {version}: {changed} MD5(s) updated")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"version={version}\nplg={plg}\n")
+          PY
+
+      - name: Commit the .plg and tag the version
+        env:
+          VERSION: ${{ steps.plg.outputs.version }}
+          PLG: ${{ steps.plg.outputs.plg }}
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- "$PLG"; then
+            git add "$PLG"
+            git commit -m "Release $VERSION: MD5s [skip ci]"
+            git push origin HEAD:main
+          fi
+          git tag -f "$VERSION"
+          git push -f origin "refs/tags/$VERSION"
+          echo "### Released $VERSION" >> "$GITHUB_STEP_SUMMARY"

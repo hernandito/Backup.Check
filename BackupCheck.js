@@ -158,7 +158,7 @@
     var views = [['overview', 'Overview'], ['scripts', 'Jobs'], ['locations', 'Locations']];
     var cur = S.view === 'data' ? 'overview' : S.view;
     var nJobs = Object.keys(D.jobs || {}).length, nLoc = Object.keys(D.locations || {}).length;
-    return '<div class="bc-head"><div class="bc-brand"><div class="bc-logo">' + ICON.db + '</div><div>' +
+    return '<div class="bc-head"><div class="bc-brand"><div class="bc-logo"><img src="/plugins/backupcheck/backupcheck.png" alt=""></div><div>' +
       '<div class="bc-title">Backup Check</div>' +
       '<div class="bc-sub">' + esc(D.host) + ' · ' + D.data.length + ' kinds of data · ' + nJobs + ' jobs · ' + nLoc + ' locations · updated ' + esc(ago(D.generated)) + '</div>' +
       '</div></div><div class="bc-tools"><div class="bc-seg" role="group" aria-label="View">' +

@@ -2,7 +2,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "backupcheck">
 <!ENTITY author "hernandito">
-<!ENTITY version "2026.12.03">
+<!ENTITY version "2026.12.03a">
 <!ENTITY github "hernandito/Backup.Check">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/&name;.plg">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
@@ -19,6 +19,9 @@
         min="6.12.0">
 
 <CHANGES>
+###2026.12.03a
+- The header now shows Backup Check's own icon.
+
 ###2026.12.03
 - New look for the page frame, shared with Plugin Deck and Script Deck: a grey header bar, a compact view switcher with the chosen view in a pale orange tint, a smaller refresh button, and a visible edge on every box. The cards themselves are unchanged.
 - Fixed: rows in the Jobs and Locations tables had lost their padding and dividers, so the status dots and the last-7-days squares touched the card's edges.
@@ -50,8 +53,8 @@
 -->
 <FILE Name="&cache;/BackupCheck.page"><URL>&src;/BackupCheck.page</URL><MD5>bbf13dfd33e51c19351085ca684c1c1b</MD5></FILE>
 <FILE Name="&cache;/BackupCheck.php"><URL>&src;/BackupCheck.php</URL><MD5>96175759859d02692a568a9ad33818d1</MD5></FILE>
-<FILE Name="&cache;/BackupCheck.css"><URL>&src;/BackupCheck.css</URL><MD5>38845d142da1ed46faaf7e123f23faca</MD5></FILE>
-<FILE Name="&cache;/BackupCheck.js"><URL>&src;/BackupCheck.js</URL><MD5>9abe5fb9eaec988b56883d12d35c46ab</MD5></FILE>
+<FILE Name="&cache;/BackupCheck.css"><URL>&src;/BackupCheck.css</URL><MD5>ca3a4f3cd63de3be91f3dbc34380c25e</MD5></FILE>
+<FILE Name="&cache;/BackupCheck.js"><URL>&src;/BackupCheck.js</URL><MD5>76559f9ca76b370412b3867c11c75320</MD5></FILE>
 <FILE Name="&cache;/api.php"><URL>&src;/api.php</URL><MD5>8ebf095dd384bc93f096bdf0ea85dee5</MD5></FILE>
 <FILE Name="&cache;/include/collect.php"><URL>&src;/include/collect.php</URL><MD5>0dee521df55ba61c4b4b54651812d75d</MD5></FILE>
 <FILE Name="&cache;/include/summary.php"><URL>&src;/include/summary.php</URL><MD5>bcb623c8b03d14261a816703bbc71e4b</MD5></FILE>

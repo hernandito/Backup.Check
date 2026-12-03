@@ -297,8 +297,9 @@
 .bc-root.bc-dark .bc-card { border-color: #3a3f48; }
 .bc-head { background: #e5e5e5; border: 1px solid #b4b4b4; border-radius: 6px; padding: 8px 14px; gap: 10px 12px; }
 .bc-dark .bc-head { background: #272727; border-color: #4a4a4a; }
-.bc-logo { width: 34px; height: 34px; border-radius: 9px; background: #fdf0d8; color: #d45e0b; }
-.bc-dark .bc-logo { background: #3b2c12; color: #e2701c; }
+.bc-logo { width: 34px; height: 34px; border-radius: 9px; background: none; overflow: hidden; }
+.bc-logo img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.bc-dark .bc-logo { background: none; }
 .bc-title { font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #1d1d1d; }
 .bc-dark .bc-title { color: #ececec; }
 .bc-sub { font-size: 12px; color: #5f5f5f; }

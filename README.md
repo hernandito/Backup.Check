@@ -18,6 +18,7 @@ The database password is not stored here: the MySQL scripts hold the placeholder
 
 ## Releasing
 
-1. Bump `&version;` in `backupcheck.plg` and add a `<CHANGES>` entry.
-2. `php tools/update-md5.php`, then commit.
-3. Tag the commit with the exact version, then push `main` **and** the tag.
+1. Bump `&version;` in `backupcheck.plg` and add a `###<version>` entry at the top of `<CHANGES>`.
+2. Commit and push.
+
+GitHub's **release** workflow (`.github/workflows/release.yml`) then refreshes every MD5 in the `.plg`, commits it if anything changed, and creates and pushes the version tag. If it committed, pull once before your next push. It stops with an error if the newest release notes don't match the version. `php tools/update-md5.php` still works locally but is no longer needed.
