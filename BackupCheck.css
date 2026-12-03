@@ -287,3 +287,37 @@
   .bc-crow .loc, .bc-crow .last { grid-column: 2 / 3; }
   .bc-thead .t { grid-column: 1 / 3; }
 }
+
+/* ===== Deck Style: the page frame shared with hernandito's other plugins (Plugin Deck, Script Deck…).
+   Only the frame: page background and padding, the header bar, the view switcher, the refresh button,
+   and a visible edge on the boxes. Everything inside the cards keeps Backup Check's own look. ===== */
+.bc-root { background: #ececec; padding: 12px 20px 36px; }
+.bc-root.bc-dark { background: #1e1e1e; }
+.bc-root .bc-card { border-color: #c9c9c9; }
+.bc-root.bc-dark .bc-card { border-color: #3a3f48; }
+.bc-head { background: #e5e5e5; border: 1px solid #b4b4b4; border-radius: 6px; padding: 8px 14px; gap: 10px 12px; }
+.bc-dark .bc-head { background: #272727; border-color: #4a4a4a; }
+.bc-logo { width: 34px; height: 34px; border-radius: 9px; background: #fdf0d8; color: #d45e0b; }
+.bc-dark .bc-logo { background: #3b2c12; color: #e2701c; }
+.bc-title { font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #1d1d1d; }
+.bc-dark .bc-title { color: #ececec; }
+.bc-sub { font-size: 12px; color: #5f5f5f; }
+.bc-dark .bc-sub { color: #a0a0a0; }
+.bc-seg { align-items: center; gap: 6px; background: #f6f6f6; padding: 5px 6px; border-radius: 8px; border: 1px solid #b4b4b4; }
+.bc-dark .bc-seg { background: #2e2e2e; border-color: #4a4a4a; }
+.bc-seg button { height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; font-size: 12.5px; line-height: 1; color: #444; }
+.bc-dark .bc-seg button { color: #cfcfcf; }
+.bc-seg button:hover { background: #f1f1f1; }
+.bc-dark .bc-seg button:hover { background: #343434; }
+.bc-seg button[aria-pressed="true"] { background: #fdf0d8; border-color: #f0cf96; color: #8a4b06; font-weight: 600; }
+.bc-dark .bc-seg button[aria-pressed="true"] { background: #3b2c12; border-color: #6b4d1c; color: #f5c27a; }
+.bc-root .bc-iconbtn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid #b4b4b4; background: #ffffff; color: #1d1d1d; }
+.bc-dark .bc-iconbtn { border-color: #4a4a4a; background: #2b2b2b; color: #ececec; }
+.bc-iconbtn:hover { background: #f1f1f1; color: #1d1d1d; }
+.bc-dark .bc-iconbtn:hover { background: #343434; color: #ececec; }
+@media (max-width: 640px) { .bc-root { padding: 12px 12px 28px; } }
+
+/* Fix: clickable table rows (Jobs, Locations) are <button>s, and the ".bc-root button" reset above
+   removed their padding and divider lines, so dots and day squares touched the card's edges. */
+.bc-root .bc-tr { padding: 10px 14px; border-top: 1px solid var(--line2); }
+.bc-root .bc-tr.h { padding: 8px 14px; border-top: 0; }
