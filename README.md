@@ -4,6 +4,10 @@
 
 A read-only unRAID dashboard (Tools → Backup Check) showing, for each kind of data, when it was last backed up, every copy and the drive it is on, how far back it can be restored, and each backup run's results and changed files. It never runs, changes or deletes a backup.
 
+<p align="center">
+  <a href="https://www.buymeacoffee.com/hernandito" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="122" height="34"></a>
+</p>
+
 ## Layout
 
 | Path | What it is |
