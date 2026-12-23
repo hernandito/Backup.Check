@@ -321,6 +321,24 @@ backup_mirror() { local name="$1" src="$2" dst="$3"; shift 3; _backup_rsync linu
 backup_mirror_ntfs() { local name="$1" src="$2" dst="$3"; shift 3; _backup_rsync ntfs "$name" "$src" "$dst" --delete "$@"; }
 
 # ------------------------------------------------------------------ database dumps
+# _backup_wait_db <container>
+#   Waits for the database container to be running and answering. Another tool (such as the
+#   Appdata Backup plugin) may have stopped it for a few minutes while it copies its data, so a
+#   stopped container is waited for, up to BACKUP_DB_WAIT seconds (default 900 = 15 minutes).
+_backup_wait_db() {
+  local ctr="$1" max="${BACKUP_DB_WAIT:-900}" waited=0
+  while ! docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "$ctr"; do
+    [ "$waited" -ge "$max" ] && return 1
+    [ "$waited" -eq 0 ] && backup_say "The $ctr container is not running (another backup may have stopped it). Waiting up to $((max / 60)) minutes for it to start again..."
+    sleep 30; waited=$((waited + 30))
+  done
+  # Running again: give the database up to 2 minutes to accept connections.
+  local i=0
+  until docker exec "$ctr" mysqladmin ping --silent >/dev/null 2>&1 || [ $i -ge 24 ]; do sleep 5; i=$((i + 1)); done
+  [ "$waited" -gt 0 ] && backup_note "The $ctr container was stopped when this job started; it was running again after $((waited / 60)) min $((waited % 60)) s, so the dump went ahead"
+  return 0
+}
+
 # backup_mysqldump <container> <user> <password> <final .sql file> [dated .gz copy] [min size %]
 #   Dumps every database to a temporary file and only replaces <final> once the dump is complete
 #   ("Dump completed" at the end). If the new dump is smaller than [min size %] (default 50) of the
@@ -330,8 +348,8 @@ backup_mysqldump() {
   local ctr="$1" user="$2" pass="$3" final="$4" dated="${5:-}" ratio="${6:-50}"
   local tmp="$final.partial" rc new_size old_size new_h
   mkdir -p "$(dirname "$final")"
-  if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -Fxq "$ctr"; then
-    backup_error "The $ctr container is not running, so no dump was made. The previous dump was kept."; return 1
+  if ! _backup_wait_db "$ctr"; then
+    backup_error "The $ctr container was not running, and did not come back within $(( ${BACKUP_DB_WAIT:-900} / 60 )) minutes, so no dump was made. The previous dump was kept."; return 1
   fi
   backup_say "Dumping all databases from the $ctr container..."
   docker exec "$ctr" sh -c "exec mysqldump --all-databases --single-transaction --routines --events -u$user -p$pass" > "$tmp" 2> /tmp/backup-mysqldump.err
