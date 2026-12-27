@@ -13,6 +13,7 @@
  */
 
 require_once __DIR__ . '/BCCron.php';
+require_once __DIR__ . '/sizes.php';
 
 const BC_PLUGIN      = 'backupcheck';
 const BC_CONF_DIR    = '/boot/config/plugins/backupcheck';
@@ -575,8 +576,9 @@ function bc_collect($force = false, $persist = true)
 
     // Data items
     $data = [];
+    $sizes = bc_sizes_read(); $sizeWant = [];
     foreach ($cat['data'] as $D) {
-        $copies = [];
+        $copies = []; $cmp = []; $cmpDue = false;
         foreach ($D['copies'] as $i => $C) {
             $J = $jobs[$C['job']] ?? null;
             if (!$J) continue;
@@ -610,7 +612,15 @@ function bc_collect($force = false, $persist = true)
             // Fresh = this location holds a copy recent enough for its schedule (a missed run doesn't erase an older good copy).
             $limit = max(2 * 86400, 2 * $interval) + 6 * 3600;
             $fresh = $lastOk && ($now - $lastOk) <= $limit && !in_array($st, ['off', 'planned', 'paused', 'never'], true);
+            // How much space it takes (see sizes.php); folder copies are also compared folder by folder.
+            $folderCopy = empty($C['included']) && bc_size_is_folder_copy($J['label']);
+            $target = bc_size_target($path, $C['job'], !empty($C['included']), $folderCopy);
+            if (bc_size_wanted($target, $lastOk, $sizes, $now)) { $sizeWant[] = $target; if ($folderCopy) $cmpDue = true; }
+            if ($folderCopy && $target && strpos($target, 'tree:') === 0)
+                $cmp[] = ['id' => 'c' . $i, 'title' => $J['label'] . (($C['tier'] ?? 'daily') !== 'daily' ? ' · ' . $C['tier'] : ''),
+                          'kind' => stripos($J['label'], 'No Deletes') === 0 ? 'nd' : 'mir', 'drive' => $loc['name'] ?? $C['location'], 'target' => $target];
             $copies[] = [
+                'size' => bc_size_of($target, $sizes), 'target' => $target, 'cmp' => $folderCopy && $target && strpos($target, 'tree:') === 0,
                 'i' => $i, 'job' => $C['job'], 'jobName' => $J['name'], 'display' => $J['display'], 'label' => $J['label'],
                 'reach' => $C['reach'] ?? '', 'tier' => $C['tier'] ?? 'daily',
                 'location' => $C['location'], 'path' => $path, 'keeps' => $C['keeps'] ?? '',
@@ -646,7 +656,19 @@ function bc_collect($force = false, $persist = true)
         foreach ($copies as $c) {
             if ($c['reach'] !== '' && in_array($c['status'], ['ok', 'warn', 'inc', 'miss'], true) && $c['lastOk']) $reach[$c['reach']] = true;
         }
+        // Compare: the live data first, then every folder copy. The live data is measured when one of
+        // its copies is (right after that backup read it, so the drive is awake), at most weekly.
+        if ($cmp) {
+            $src = $D['source'] ?? '';
+            if (preg_match('#^/[^ ·]+$#', $src)) {
+                $lt = 'tree:' . rtrim($src, '/');
+                $drive = strpos($src, '/mnt/cache') === 0 ? 'Cache' : (strpos($src, '/boot') === 0 ? 'Flash drive' : (strpos($src, '/mnt/user') === 0 ? 'Array' : $src));
+                array_unshift($cmp, ['id' => 'live', 'title' => 'Live data', 'kind' => 'live', 'drive' => $drive, 'target' => $lt]);
+                if ($cmpDue && $now - ($sizes[$lt]['at'] ?? 0) >= BC_SIZES_WEEK) $sizeWant[] = $lt;
+            }
+        }
         $data[] = [
+            'compare' => $cmp,
             'id' => $D['id'], 'name' => $D['name'], 'source' => $D['source'] ?? '', 'desc' => $D['desc'] ?? '',
             'verdict' => $verdict, 'places' => count($active), 'placesSetUp' => count($setUp),
             'newest' => $newest, 'newestBy' => $newestBy, 'next' => $nextCopy, 'reach' => array_keys($reach),
@@ -688,10 +710,69 @@ function bc_collect($force = false, $persist = true)
         @file_put_contents($BC_PROBE_FILE, json_encode($BC_PROBE));
     }
 
+    if ($persist && $sizeWant) bc_sizes_start($sizeWant);
+    if ($persist && strpos($state, '/tmp/') !== 0) bc_keep_folder($state, 'Backup Check');   // out of appdata cleanup tools
+
     return [
+        'measuring' => bc_sizes_progress(),
         'generated' => $now, 'host' => php_uname('n'), 'boot' => $boot, 'stateDir' => $state,
         'catalog' => $catFile, 'days' => $days, 'jobs' => $jobs, 'locations' => $locs, 'data' => $data, 'alerts' => $alerts,
     ];
+}
+
+// --- keep this plugin's appdata folder out of appdata cleanup tools ------------------------------
+// Appdata cleanup plugins list appdata folders no Docker container uses, and a plugin's own folder
+// looks exactly like that. When one of them is installed (now or later), this puts our folder in its
+// keep list: Appdata Cleanup Plus and Appdata Cleanup NG. Called at install and by the regular
+// background check, so a cleanup plugin installed later learns about our folder within minutes. It
+// only ever adds our own entry (again, if it was removed): it never changes or removes anyone
+// else's, writes under the tool's own lock, and leaves a list it can't read untouched.
+function bc_keep_folder($dir, $label) {
+  $dir = rtrim((string)$dir, '/');
+  if (!preg_match('#^/mnt/([^/]+)/(.+)$#', $dir, $m) || str_contains($dir, '..')) return;
+  // the share path (/mnt/user/appdata/x), the way both tools key folders that are on a pool
+  $share = in_array($m[1], ['user', 'user0'], true) || preg_match('/^(disk\d+|disks|remotes|addons|rootshare)$/', $m[1]) ? $dir : "/mnt/user/$m[2]";
+  $note = "Kept by the $label plugin: its data lives here";
+  // Appdata Cleanup Plus: ignored-paths.json, {"/mnt/user/appdata/x": {path, ignoredAt, name,
+  // sourceSummary, targetSummary}}, locked by ignored-paths.json.lock
+  $acp = '/boot/config/plugins/appdata.cleanup.plus';
+  if (is_file('/var/log/plugins/appdata.cleanup.plus.plg') && is_dir($acp))
+    bc_keep_list("$acp/ignored-paths.json", "$acp/ignored-paths.json.lock", function ($raw) use ($share, $note) {
+      $list = trim($raw) === '' ? [] : json_decode($raw, true);
+      if (!is_array($list) || isset($list[$share])) return null;   // can't read it, or already kept
+      $list[$share] = ['path' => $share, 'ignoredAt' => date('c'), 'name' => basename($share), 'sourceSummary' => $note, 'targetSummary' => ''];
+      return json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    });
+  // Appdata Cleanup NG: ignore.list, one /mnt/user/... path per line, locked by ignore.lock
+  $ng = '/boot/config/plugins/appdata.cleanup.ng';
+  if (is_file('/var/log/plugins/appdata.cleanup.ng.plg') && is_dir($ng))
+    bc_keep_list("$ng/ignore.list", "$ng/ignore.lock", function ($raw) use ($share) {
+      $lines = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', $raw))), 'strlen'));
+      if (in_array($share, array_map(fn($l) => rtrim($l, '/'), $lines), true)) return null;   // already kept
+      $lines[] = $share;
+      return implode("\n", $lines) . "\n";
+    });
+}
+// Change a cleanup tool's keep list under its own lock: $change gets the file's text and returns the
+// new text (or null to leave it alone), written to a temporary file and renamed into place, so the
+// tool never sees it half-written.
+function bc_keep_list($file, $lockFile, $change) {
+  $lock = @fopen($lockFile, 'c+');
+  if (!$lock) return;
+  if (!flock($lock, LOCK_EX)) { fclose($lock); return; }
+  try {
+    $raw = is_file($file) ? @file_get_contents($file) : '';
+    if ($raw === false) return;
+    $new = $change($raw);
+    if ($new === null) return;
+    $tmp = $file . '.tmp.' . getmypid();
+    if (@file_put_contents($tmp, $new) !== strlen($new)) { @unlink($tmp); return; }
+    @chmod($tmp, is_file($file) ? (fileperms($file) & 0777) : 0600);
+    if (!@rename($tmp, $file)) @unlink($tmp);
+  } finally {
+    flock($lock, LOCK_UN);
+    fclose($lock);
+  }
 }
 
 function bc_write_status($doc)

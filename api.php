@@ -64,10 +64,43 @@ if (isset($_GET['files'])) {
     exit;
 }
 
-// ---- the status document (with the summary file's location and date) ------------------------
 $post    = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 $action  = $post ? ($_POST['action'] ?? '') : '';
 $file    = bc_state_dir() . '/status.json';
+
+// ---- Compare: one kind of data, live and in each folder copy, folder by folder --------------
+function bc_compare_item($file, $id)
+{
+    $doc = json_decode((string)@file_get_contents($file), true) ?: [];
+    foreach ($doc['data'] ?? [] as $d) if ($d['id'] === $id) return $d;
+    return null;
+}
+if (isset($_GET['compare'])) {
+    $d = bc_compare_item($file, (string)$_GET['compare']);
+    if (!$d) { http_response_code(404); echo json_encode(['error' => 'unknown data']); exit; }
+    $sizes = bc_sizes_read();
+    $cols = array_map(function ($c) use ($sizes) {
+        $s = $sizes[$c['target']] ?? [];
+        return ['id' => $c['id'], 'title' => $c['title'], 'kind' => $c['kind'], 'drive' => $c['drive'], 'target' => $c['target'],
+                'total' => $s['bytes'] ?? null, 'at' => $s['at'] ?? null, 'secs' => $s['secs'] ?? null,
+                'missing' => !empty($s['missing']), 'folders' => $s['folders'] ?? null, 'hist' => $s['hist'] ?? []];
+    }, $d['compare'] ?? []);
+    echo json_encode(['id' => $d['id'], 'name' => $d['name'], 'cols' => $cols, 'measuring' => bc_sizes_progress()],
+                     JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+// "Measure now": every copy of one kind of data (and the live data), in the background.
+if ($action === 'measure') {
+    $d = bc_compare_item($file, (string)($_POST['data'] ?? ''));
+    if (!$d) { http_response_code(404); echo json_encode(['error' => 'unknown data']); exit; }
+    $t = array_column($d['compare'] ?? [], 'target');
+    foreach ($d['copies'] ?? [] as $c) if (!empty($c['target'])) $t[] = $c['target'];
+    bc_sizes_start($t);
+    echo json_encode(['ok' => true, 'measuring' => bc_sizes_progress() ?: ['current' => null, 'done' => 0, 'total' => count($t)]]);
+    exit;
+}
+
+// ---- the status document (with the summary file's location and date) ------------------------
 $stale   = !is_readable($file) || (time() - (int)@filemtime($file)) > 20 * 60;
 
 if ($action === 'refresh' || $action === 'summary' || $stale) {

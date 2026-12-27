@@ -27,6 +27,14 @@ EXCLUDES=(
   --exclude='com.plexapp.plugins.library.db-shm'
   --exclude='com.plexapp.plugins.library.blobs.db-wal'
   --exclude='com.plexapp.plugins.library.blobs.db-shm'
+  --exclude='/airsonic-advanced/backups/'   # Airsonic's own weekly DB backups (it keeps 3): mirrors and the plugin copy them; here they would pile up forever
+  --exclude='/tautulli2/backups/'           # Tautulli's own daily DB backups (it keeps the latest): same reason (4,145 had piled up on Disk10)
+  --exclude='/TMM5-Selkies/data/backup/'    # tinyMediaManager's daily DB zips (it keeps 5)
+  --exclude='/TMM5-Autoscrape/data/backup/' # the same, for the other TMM
+  --exclude='/TMM5-Selkies/data/cache/'     # TMM's artwork cache (rebuilds itself; 150,000+ files that keep changing)
+  --exclude='/subsync-build/backups/'       # subsync's own rotating backups (had grown to +55 GB here)
+  --exclude='/mongodb2/diagnostic.data/'    # MongoDB's timestamped diagnostics (had grown to +36 GB here)
+  --exclude='/ollama/models/'               # AI models: downloaded again with "ollama pull"; every update left the old one behind
 )
 
 # Dry-run mode for testing: BACKUP_DRY_RUN=1 shows what would be copied, copies nothing.

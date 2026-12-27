@@ -2,7 +2,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "backupcheck">
 <!ENTITY author "hernandito">
-<!ENTITY version "2026.12.03a">
+<!ENTITY version "2026.12.23">
 <!ENTITY github "hernandito/Backup.Check">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/&name;.plg">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
@@ -19,6 +19,14 @@
         min="6.12.0">
 
 <CHANGES>
+###2026.12.23
+- Each backup copy on the Overview now shows when it Finished (this column was called Last copy) and how long it Took.
+- The Jobs list has a Took column too, and its Last run column is now called Last started, since that is the time it shows.
+- New: a Size column, how much space each copy takes on its drive. No Deletes copies and mirrors are measured once a week, right after their own backup run while the drive is still awake (so measuring never wakes a sleeping drive); smaller copies (plugin sets, dumps, archives, snapshots, reports) after each run. Measuring runs in the background at the lowest priority and only reads.
+- New: Compare. Click the size of a No Deletes copy or mirror to see every top-level folder live and in each copy, with how much each copy has grown beyond the live data, and the folders that only the backups still have. Sort by most growth, largest or name.
+- Measure now, in the Compare window, measures every copy of that data at once (it asks first: this wakes drives that are asleep).
+- The page can now be wider (up to 1600 px), so the cards have room for the new column.
+- Backup Check's folder in appdata is now kept safe from appdata cleanup plugins: when Appdata Cleanup Plus or Appdata Cleanup NG is installed, now or later, Backup Check adds its folder to that plugin's keep list (within 30 minutes). It only adds its own entry and never changes anything else there.
 ###2026.12.03a
 - The header now shows Backup Check's own icon.
 
@@ -58,6 +66,7 @@
 <FILE Name="&cache;/api.php"><URL>&src;/api.php</URL><MD5>8ebf095dd384bc93f096bdf0ea85dee5</MD5></FILE>
 <FILE Name="&cache;/include/collect.php"><URL>&src;/include/collect.php</URL><MD5>0dee521df55ba61c4b4b54651812d75d</MD5></FILE>
 <FILE Name="&cache;/include/summary.php"><URL>&src;/include/summary.php</URL><MD5>bcb623c8b03d14261a816703bbc71e4b</MD5></FILE>
+<FILE Name="&cache;/include/sizes.php"><URL>&src;/include/sizes.php</URL><MD5>00000000000000000000000000000000</MD5></FILE>
 <FILE Name="&cache;/include/BCCron.php"><URL>&src;/include/BCCron.php</URL><MD5>84dde8fcead281f288e86091b831370d</MD5></FILE>
 <FILE Name="&cache;/catalog.default.json"><URL>&src;/catalog.default.json</URL><MD5>2489a32c700fbcd0ea1e8f9d973ebdbd</MD5></FILE>
 <FILE Name="&cache;/backup-status.sh"><URL>&src;/backup-status.sh</URL><MD5>a5c0a757390675df991b18c888936391</MD5></FILE>

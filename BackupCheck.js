@@ -214,26 +214,46 @@
   }
 
   /* ---------- overview: one card per kind of data, one row per copy ---------- */
-  function copyTable(copies) {
-    var h = '';
+  function bytes(b) {               // 596.6 GB, 1.2 TB, 340 MB
+    if (b == null) return '—';
+    if (b >= 1e12) return (b / 1e12).toFixed(2) + ' TB';
+    if (b >= 1e9) return (b / 1e9).toFixed(b >= 1e11 ? 0 : 1) + ' GB';
+    if (b >= 1e6) return Math.round(b / 1e6) + ' MB';
+    return Math.max(1, Math.round(b / 1e3)) + ' KB';
+  }
+  function copyTable(copies, d) {
+    var h = '', canCmp = d && d.compare && d.compare.length;
+    var col = function (t) { return '<span class="bc-label" style="letter-spacing:0;text-transform:none;font-weight:500">' + t + '</span>'; };
     TIERS.forEach(function (t) {
       var list = copies.filter(function (c) { return c.tier === t[0]; });
       h += '<div class="bc-thead"><span class="t"><span class="bc-label">' + t[1] + '</span>' + (list.length ? tierCount(list) : '') + '</span>' +
-        (list.length ? '<span class="bc-label" style="letter-spacing:0;text-transform:none;font-weight:500">Last copy</span>' + dayLetters() : '') + '</div>';
+        (list.length ? col('Finished') + col('Took') + col('Size') + dayLetters() : '') + '</div>';
       if (!list.length) { h += '<div class="bc-none">No ' + t[1].toLowerCase() + ' copy</div>'; return; }
       list.forEach(function (c) {
         var k = COPY[c.status] || COPY.never, L = loc(c.location);
         var last = SIDELINED[c.status] ? k[2].toLowerCase() : c.status === 'never' ? (c.next ? nextText(c.next) : 'not yet') : (c.lastOk ? when(c.lastOk) : 'never');
         var type = c.included ? 'Inside another copy' : (c.label || '');
+        var took = SIDELINED[c.status] || c.status === 'never' ? '' : (job(c.job).lastDur || '—');   // how long the run that made it lasted
         h += '<div class="bc-crow' + (c.status === 'off' ? ' dim' : '') + (SIDELINED[c.status] ? ' planned' : '') + '" title="' + esc(c.display + ' — ' + c.path) + '">' +
           sq(k[1], k[2]) +
           '<span class="job">' + esc(type) + '</span>' +
           '<span class="loc">' + esc(L.name) + '</span>' +
           '<span class="last t-c ' + k[0] + '">' + esc(last) + '</span>' +
+          '<span class="took">' + esc(took) + '</span>' +
+          sizeCell(c, d, canCmp) +
           (SIDELINED[c.status] || c.status === 'never' ? '<span></span>' : strip(c.cells)) + '</div>';
       });
     });
     return '<div class="bc-ctab">' + h + '</div>';
+  }
+  // A copy's size: how much space it takes on its drive (measured after its runs, see sizes.php).
+  // Folder copies open the Compare window; the cell's tooltip says when it was measured.
+  function sizeCell(c, d, canCmp) {
+    if (c.included) return '<span class="size bc-muted" title="Kept inside another copy: its size is part of that one">in other</span>';
+    var v = c.size ? bytes(c.size.bytes) : '—';
+    var tip = c.size ? 'Measured ' + when(c.size.at) + ' · ' + ago(c.size.at) : (c.target ? 'Measured after its next run' : 'Not measured');
+    if (canCmp && c.cmp) return '<button class="size bc-sizebtn" data-act="cmp" data-id="' + esc(d.id) + '" title="' + esc(tip + ' · click to compare its folders') + '">' + esc(v) + '</button>';
+    return '<span class="size" title="' + esc(tip) + '">' + esc(v) + '</span>';
   }
 
   function overview() {
@@ -253,7 +273,7 @@
         '<div class="bc-muted" style="font-size:12px">' + esc(sub) + '</div></div>' +
         '<div class="bc-places"><div class="n t-c ' + (d.places > 1 ? 's-ok' : d.places === 1 ? 's-warn' : 's-bad') + '">' + d.places + '</div><div class="bc-muted" style="font-size:12px">' + (d.places === 1 ? 'drive holds' : 'drives hold') + ' a recent copy</div></div></div>' +
         (d.reach && d.reach.length ? '<div class="bc-reach">' + ICON.clock + '<span><b>How far back:</b> ' + esc(d.reach.join(' · ')) + '</span></div>' : '') +
-        copyTable(d.copies) +
+        copyTable(d.copies, d) +
         '<div class="bc-dc-foot"><span class="' + (n ? 't-c s-bad' : 'bc-muted') + '">' + (n ? n + (n === 1 ? ' alert' : ' alerts') : 'No alerts') + '</span><span class="more">Details, paths &amp; restore →</span></div></div>';
     });
     return h + '</div>';
@@ -333,7 +353,7 @@
     }); });
     var list = function (o) { return Object.keys(o || {}).join(', ') || '—'; };
     var h = '<div class="bc-split"><section class="bc-card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:14px 18px"><h2 style="font-size:15px">Backup jobs · ' + ids.length + '</h2><span class="bc-muted" style="font-size:12px">The ones that need you come first · click one for its runs</span></div>' +
-      '<div class="bc-jobs"><div class="bc-tr jobs h bc-label"><span></span><span>Job</span><span>Backs up → stores on</span><span>Schedule</span><span>Last run</span><span>Last 7 days</span></div>';
+      '<div class="bc-jobs"><div class="bc-tr jobs h bc-label"><span></span><span>Job</span><span>Backs up → stores on</span><span>Schedule</span><span>Last started</span><span>Took</span><span>Last 7 days</span></div>';
     ids.forEach(function (id) {
       var j = D.jobs[id], st = JOB[j.status] || JOB.never;
       h += '<button class="bc-tr jobs' + (j.status === 'off' ? ' dim' : '') + '" data-act="job" data-id="' + esc(id) + '" aria-pressed="' + (S.selJob === id) + '">' +
@@ -341,6 +361,7 @@
         '<span style="font-size:12.5px;color:var(--text2)">' + esc(list(backs[id])) + ' <span class="bc-muted">→ ' + esc(list(stores[id])) + '</span></span>' +
         '<span style="font-size:13px">' + esc(j.schedule) + '</span>' +
         '<span style="display:flex;flex-direction:column"><span style="font-size:13px">' + esc(j.lastRun ? when(j.lastRun) : '—') + '</span><span class="bc-muted" style="font-size:12px">' + esc(j.lastRun ? ago(j.lastRun) : (j.next ? 'first run ' + nextText(j.next) : '')) + '</span></span>' +
+        '<span style="font-size:13px;font-variant-numeric:tabular-nums">' + esc(j.lastRun ? (j.lastDur || '—') : '') + '</span>' +
         strip(j.cells) + '</button>';
     });
     h += '</div></section>';
@@ -356,7 +377,7 @@
       (j.script && j.script !== j.display ? '<div class="bc-muted" style="font-size:12px">User Script: ' + esc(j.script) + '</div>' : '') +
       '<div style="font-size:13px;color:var(--text2)">' + esc(j.label) + ' · ' + esc(list(backs[j.id])) + ' → ' + esc(list(stores[j.id])) + '</div>' +
       (j.status !== 'ok' ? '<div class="t-c ' + st[0] + '" style="font-size:13px">' + esc(j.statusText) + '</div>' : '') + '</div>' +
-      '<div class="bc-kv">' + kv('Schedule', j.schedule, '') + kv('Next run', nextText(j.next), inText(j.next)) + kv('Last run', j.lastRun ? when(j.lastRun) : '—', j.lastRun ? ago(j.lastRun) : '') + kv('Duration', j.lastDur || '—', '') + '</div>';
+      '<div class="bc-kv">' + kv('Schedule', j.schedule, '') + kv('Next run', nextText(j.next), inText(j.next)) + kv('Last started', j.lastRun ? when(j.lastRun) : '—', j.lastRun ? ago(j.lastRun) : '') + kv('Took', j.lastDur || '—', '') + '</div>';
     // run list (newest first) with what each run changed
     h += '<div><div class="bc-label">Runs · newest first</div>';
     if (!hist.length) h += '<div class="bc-empty" style="margin-top:8px">No runs on record yet.' + (j.next ? ' First run ' + esc(nextText(j.next)) + '.' : '') + '</div>';
@@ -460,6 +481,153 @@
     if (openGroups.length) root.querySelectorAll('details.bc-fgroup').forEach(function (d) { var b = d.querySelector('summary b'); if (b && openGroups.indexOf(b.textContent) >= 0) d.open = true; });
   }
 
+  /* ---------- Compare: one kind of data, live and in each folder copy, folder by folder ---------- */
+  var layer = document.createElement('div');
+  layer.className = 'bc-root bc-layer';
+  layer.hidden = true;
+  mount.appendChild(layer);
+  var cmpTimer = null;
+  function openCmp(id) {
+    S.cmp = { id: id, data: null, sort: 'grow', hideSmall: true, onlyGone: false, ask: false, err: null, wasBusy: false };
+    layer.classList.toggle('bc-dark', root.classList.contains('bc-dark'));
+    layer.hidden = false;
+    drawCmp(); fetchCmp();
+  }
+  function closeCmp() { S.cmp = null; layer.hidden = true; layer.innerHTML = ''; clearTimeout(cmpTimer); }
+  function fetchCmp() {
+    var id = S.cmp && S.cmp.id;
+    if (!id) return;
+    clearTimeout(cmpTimer);
+    fetch(API + '?compare=' + encodeURIComponent(id), { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) {
+        if (!S.cmp || S.cmp.id !== id) return;
+        var busy = !!j.measuring;
+        if (S.cmp.wasBusy && !busy) load('');   // finished: the cards' sizes changed too
+        S.cmp.wasBusy = busy; S.cmp.data = j; S.cmp.err = null; drawCmp();
+        if (busy) cmpTimer = setTimeout(fetchCmp, 4000);
+      })
+      .catch(function (e) { if (S.cmp) { S.cmp.err = e.message; drawCmp(); } });
+  }
+  function measureNow() {
+    var body = new URLSearchParams();
+    body.append('action', 'measure'); body.append('data', S.cmp.id);
+    body.append('csrf_token', (typeof csrf_token !== 'undefined') ? csrf_token : '');
+    S.cmp.ask = false; S.cmp.wasBusy = true;
+    fetch(API, { method: 'POST', credentials: 'same-origin', body: body }).then(function () { setTimeout(fetchCmp, 800); }, function (e) { S.cmp.err = e.message; drawCmp(); });
+    drawCmp();
+  }
+  function secsText(s) { return s == null ? '' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s'; }
+  function drawCmp() {
+    var C = S.cmp;
+    if (!C) return;
+    var j = C.data, h = '<div class="bc-cmpwin" role="dialog" aria-modal="true" aria-labelledby="bc-cmpt">';
+    h += '<div class="bc-cmphead"><div style="min-width:0"><h2 id="bc-cmpt">Compare · ' + esc(j ? j.name : '') + '</h2>' +
+      '<p>Each top-level folder, and how much space it takes live and in each backup copy. A No Deletes copy never removes anything, so it grows past the live data over time: this shows where.</p></div>' +
+      '<button class="bc-iconbtn bc-cmpx" data-cact="close" aria-label="Close">×</button></div>';
+    if (C.err && !j) return paint(h + '<div class="bc-loading">Couldn\'t load the sizes: ' + esc(C.err) + '</div></div>');
+    if (!j) return paint(h + '<div class="bc-loading">Loading sizes…</div></div>');
+    var cols = j.cols, live = cols[0] && cols[0].kind === 'live' ? cols[0] : null, GB = 1e9;
+    // measuring now / Measure now
+    var m = j.measuring;
+    if (m) {
+      var cur = cols.filter(function (c) { return c.target === m.current; })[0];
+      h += '<div class="bc-cmpbar busy"><span class="bc-spin"></span><span>Measuring' + (m.total ? ' ' + (m.done + 1) + ' of ' + m.total : '') + (cur ? ': <b>' + esc(cur.title) + ' → ' + esc(cur.drive) + '</b>' : '') +
+        (m.started ? ' · started ' + esc(ago(m.started)) : '') + '. You can close this window; it carries on in the background.</span></div>';
+    } else if (C.ask) {
+      h += '<div class="bc-cmpbar ask"><span>Measure every copy of ' + esc(j.name) + ' now? It reads each folder copy file by file, which wakes drives that are asleep, and takes from a few minutes to about half an hour, in the background.</span>' +
+        '<span class="bc-cmpbtns"><button class="bc-btn" data-cact="go">Measure now</button><button class="bc-btn" data-cact="noask">Cancel</button></span></div>';
+    } else {
+      h += '<div class="bc-cmpbar"><span>Measured once a week, right after each copy\'s own backup run, while its drive is awake.</span><button class="bc-btn" data-cact="ask">Measure now</button></div>';
+    }
+    // a card per place
+    h += '<div class="bc-cmpcards">' + cols.map(function (c) {
+      var g = '';
+      if (c.kind !== 'live' && c.total != null && live && live.total) {
+        var d = c.total - live.total, x = c.total / live.total;
+        g = '<div class="g ' + (d > 10 * GB && x > 2 ? 'up' : d > GB ? 'up mid' : 'same') + '">' + (d >= 0 ? '+' : '−') + bytes(Math.abs(d)) + ' vs live' + (x >= 1.5 ? ' · ' + x.toFixed(1) + '×' : '') + '</div>';
+      }
+      var mt = c.total == null ? (c.missing ? 'Couldn\'t be read (drive not mounted?)' : 'Not measured yet · after its next run') :
+        'Measured ' + when(c.at) + (c.secs != null ? ' · took ' + secsText(c.secs) : '') + (c.missing ? ' · last try couldn\'t read it' : '');
+      return '<div class="bc-cmpcard' + (c.kind === 'live' ? ' live' : '') + '"><div class="t">' + esc(c.title) + '</div><div class="d">' + (c.kind === 'live' ? esc(c.drive) + ' · what a clean copy would hold' : '→ ' + esc(c.drive)) + '</div>' +
+        '<div class="v">' + (c.total == null ? '—' : bytes(c.total)) + '</div>' + g + '<div class="m">' + esc(mt) + '</div></div>';
+    }).join('') + '</div>';
+    // the top-level folders
+    var names = {};
+    cols.forEach(function (c) { Object.keys(c.folders || {}).forEach(function (n) { names[n] = 1; }); });
+    var val = function (c, n) { return c.folders ? (c.folders[n] == null ? null : c.folders[n]) : undefined; };
+    // "small" scales with the data: 100 MB for appdata, 10 MB for the flash drive
+    var maxTotal = Math.max.apply(null, cols.map(function (c) { return c.total || 0; }).concat([1]));
+    var thr = Math.min(1e9, Math.max(1e5, Math.pow(10, Math.floor(Math.log10(maxTotal / 1000)))));
+    var growth = function (n) {
+      var base = live ? (val(live, n) || 0) : 0, g = 0;
+      cols.forEach(function (c) { if (c.kind === 'nd') { var v = val(c, n); if (v != null) g = Math.max(g, v - base); } });
+      return g;
+    };
+    var biggest = function (n) { return Math.max.apply(null, cols.map(function (c) { return val(c, n) || 0; })); };
+    var rows = Object.keys(names).filter(function (n) {
+      if (C.hideSmall && biggest(n) < thr) return false;
+      if (C.onlyGone && (!live || !live.folders || val(live, n) != null)) return false;
+      return true;
+    });
+    rows.sort(C.sort === 'name' ? function (a, b) { return a.localeCompare(b, undefined, { sensitivity: 'base' }); }
+      : C.sort === 'size' ? function (a, b) { return biggest(b) - biggest(a); } : function (a, b) { return growth(b) - growth(a); });
+    var seg = function (v, t) { return '<button data-cact="sort" data-v="' + v + '" aria-pressed="' + (C.sort === v) + '">' + t + '</button>'; };
+    h += '<div class="bc-cmptools"><span>Sort by</span><span class="bc-cmpseg">' + seg('grow', 'Most growth') + seg('size', 'Largest') + seg('name', 'Name') + '</span>' +
+      '<label><input type="checkbox" data-cact="small"' + (C.hideSmall ? ' checked' : '') + '> Hide folders under ' + bytes(thr) + '</label>' +
+      (live && live.folders ? '<label><input type="checkbox" data-cact="gone"' + (C.onlyGone ? ' checked' : '') + '> Only folders no longer in the live data</label>' : '') + '</div>';
+    // full paths for the tooltips: the copy's folder, and a folder inside it
+    var basePath = function (c) { return String(c.target || '').replace(/^tree:/, ''); };
+    var fullPath = function (c, n) { return n === '(files in the top folder)' ? basePath(c) + '/ (files directly in it)' : basePath(c) + '/' + n; };
+    var tip = function (c, n) { return ' title="' + esc(fullPath(c, n) + ' · ' + (c.kind === 'live' ? 'live data' : c.title + ' on ' + c.drive)) + '"'; };
+    h += '<div class="bc-cmptw"><table class="bc-cmpt"><thead><tr><th>Folder</th>' + cols.map(function (c) {
+      return '<th title="' + esc(basePath(c)) + '">' + esc(c.title) + '<small>' + (c.kind === 'live' ? esc(c.drive) : '→ ' + esc(c.drive)) + '</small></th>';
+    }).join('') + '</tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="' + (cols.length + 1) + '" class="na">' + (Object.keys(names).length ? 'No folder matches.' : 'Nothing measured yet.') + '</td></tr>';
+    var hot = 100 * thr, warm = 10 * thr;   // 10 GB and 1 GB for appdata
+    rows.forEach(function (n) {
+      var gone = live && live.folders && val(live, n) == null;
+      h += '<tr><td' + (live ? tip(live, n) : ' title="' + esc(n) + '"') + '>' + esc(n) + (gone ? '<span class="bc-cmptag">no longer in the live data</span>' : '') + '</td>';
+      cols.forEach(function (c) {
+        var v = val(c, n);
+        if (v === undefined) { h += '<td class="na">—</td>'; return; }
+        if (v === null) { h += '<td class="na"' + tip(c, n) + '>' + (c.kind === 'live' ? 'removed' : 'not here') + '</td>'; return; }
+        if (c.kind === 'live' || !live || !live.folders) { h += '<td' + tip(c, n) + '>' + bytes(v) + '</td>'; return; }
+        var base = val(live, n) || 0, d = v - base, cls = '', dl = '';
+        if (Math.abs(d) >= thr / 2) {
+          var isHot = d > hot && (base === 0 || v / base >= 2), isWarm = d > warm;
+          if (c.kind === 'nd') cls = isHot ? 'hot' : isWarm ? 'warm' : '';
+          dl = '<span class="dlt ' + (d > 0 ? (isHot ? 'up' : isWarm ? 'up mid' : 'same') : 'down') + '">' + (d > 0 ? '+' : '−') + bytes(Math.abs(d)) + '</span>';
+        }
+        h += '<td class="' + cls + '"' + tip(c, n) + '>' + bytes(v) + dl + '</td>';
+      });
+      h += '</tr>';
+    });
+    h += '</tbody><tfoot><tr><td>Total · ' + Object.keys(names).length + ' folders</td>' + cols.map(function (c) { return '<td>' + bytes(c.total) + '</td>'; }).join('') + '</tr></tfoot></table></div>';
+    h += '<div class="bc-cmpfoot"><span><b>+ growth</b> is the space a copy uses beyond the live data for that folder: files deleted or replaced there that a No Deletes copy still keeps. Red where a copy holds far more than the live data, amber where it holds noticeably more.</span>' +      '<span><b>No longer in the live data</b>: a folder only the backups still have, usually an app you removed. Its whole size is growth.</span>' +
+      '<span>Mirrors should match the live data; small differences are files that changed since that mirror ran.</span></div>';
+    paint(h + '</div>');
+  }
+  function paint(html) {
+    var tw = layer.querySelector('.bc-cmptw'), top = tw ? tw.scrollTop : 0;   // keep the table's scroll across redraws
+    layer.innerHTML = html;
+    tw = layer.querySelector('.bc-cmptw'); if (tw) tw.scrollTop = top;
+  }
+  layer.addEventListener('click', function (e) {
+    if (e.target === layer) { closeCmp(); return; }   // the shade around the window
+    var b = e.target.closest('[data-cact]');
+    if (!b || !S.cmp) return;
+    var a = b.getAttribute('data-cact');
+    if (a === 'close') closeCmp();
+    else if (a === 'sort') { S.cmp.sort = b.getAttribute('data-v'); drawCmp(); }
+    else if (a === 'small') { S.cmp.hideSmall = b.checked; drawCmp(); }
+    else if (a === 'gone') { S.cmp.onlyGone = b.checked; drawCmp(); }
+    else if (a === 'ask') { S.cmp.ask = true; drawCmp(); }
+    else if (a === 'noask') { S.cmp.ask = false; drawCmp(); }
+    else if (a === 'go') measureNow();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.cmp) closeCmp(); });
+
   function load(action) {           // action: '' (just read), 'refresh' or 'summary'
     var opts = { credentials: 'same-origin', cache: 'no-store' };
     if (action) {
@@ -482,6 +650,7 @@
     var top = false;
     if (a === 'view') { S.view = b.getAttribute('data-v'); top = true; }
     else if (a === 'alerts') { S.alertsOpen = !S.alertsOpen; }
+    else if (a === 'cmp') { openCmp(id); return; }
     else if (a === 'data') { S.view = 'data'; S.selData = id; top = true; }
     else if (a === 'job') { if (S.selJob !== id) S.files = null; S.view = 'scripts'; S.selJob = id; top = true; }
     else if (a === 'files') { loadFiles(b.getAttribute('data-job'), b.getAttribute('data-run')); return; }
