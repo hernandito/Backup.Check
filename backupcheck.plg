@@ -61,12 +61,12 @@
 -->
 <FILE Name="&cache;/BackupCheck.page"><URL>&src;/BackupCheck.page</URL><MD5>bbf13dfd33e51c19351085ca684c1c1b</MD5></FILE>
 <FILE Name="&cache;/BackupCheck.php"><URL>&src;/BackupCheck.php</URL><MD5>96175759859d02692a568a9ad33818d1</MD5></FILE>
-<FILE Name="&cache;/BackupCheck.css"><URL>&src;/BackupCheck.css</URL><MD5>ca3a4f3cd63de3be91f3dbc34380c25e</MD5></FILE>
-<FILE Name="&cache;/BackupCheck.js"><URL>&src;/BackupCheck.js</URL><MD5>76559f9ca76b370412b3867c11c75320</MD5></FILE>
-<FILE Name="&cache;/api.php"><URL>&src;/api.php</URL><MD5>8ebf095dd384bc93f096bdf0ea85dee5</MD5></FILE>
-<FILE Name="&cache;/include/collect.php"><URL>&src;/include/collect.php</URL><MD5>0dee521df55ba61c4b4b54651812d75d</MD5></FILE>
+<FILE Name="&cache;/BackupCheck.css"><URL>&src;/BackupCheck.css</URL><MD5>fd7e6baf274616261de45b7f7869d7b5</MD5></FILE>
+<FILE Name="&cache;/BackupCheck.js"><URL>&src;/BackupCheck.js</URL><MD5>69fd83ed4c137e6460c2c9ab0b509ffb</MD5></FILE>
+<FILE Name="&cache;/api.php"><URL>&src;/api.php</URL><MD5>6fa42fb525cb71d658b68b503c7f0db5</MD5></FILE>
+<FILE Name="&cache;/include/collect.php"><URL>&src;/include/collect.php</URL><MD5>4ad0122759e4bc515c777175364e3da9</MD5></FILE>
 <FILE Name="&cache;/include/summary.php"><URL>&src;/include/summary.php</URL><MD5>bcb623c8b03d14261a816703bbc71e4b</MD5></FILE>
-<FILE Name="&cache;/include/sizes.php"><URL>&src;/include/sizes.php</URL><MD5>00000000000000000000000000000000</MD5></FILE>
+<FILE Name="&cache;/include/sizes.php"><URL>&src;/include/sizes.php</URL><MD5>9e94011941fa8a8fe8d20c4061de25ad</MD5></FILE>
 <FILE Name="&cache;/include/BCCron.php"><URL>&src;/include/BCCron.php</URL><MD5>84dde8fcead281f288e86091b831370d</MD5></FILE>
 <FILE Name="&cache;/catalog.default.json"><URL>&src;/catalog.default.json</URL><MD5>2489a32c700fbcd0ea1e8f9d973ebdbd</MD5></FILE>
 <FILE Name="&cache;/backup-status.sh"><URL>&src;/backup-status.sh</URL><MD5>a5c0a757390675df991b18c888936391</MD5></FILE>
