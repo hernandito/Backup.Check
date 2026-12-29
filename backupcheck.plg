@@ -2,7 +2,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "backupcheck">
 <!ENTITY author "hernandito">
-<!ENTITY version "2026.12.23">
+<!ENTITY version "2026.12.29">
 <!ENTITY github "hernandito/Backup.Check">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/main/&name;.plg">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
@@ -19,6 +19,8 @@
         min="6.12.0">
 
 <CHANGES>
+###2026.12.29
+- Fix: when appdata is on a pool that isn't mounted yet (at boot, while plugins install, or with the array stopped), Backup Check no longer creates its state folder there. Its folder under /mnt would only be in memory at that moment and could keep the pool from mounting; it now uses memory (/tmp) until the pool is there.
 ###2026.12.23
 - Each backup copy on the Overview now shows when it Finished (this column was called Last copy) and how long it Took.
 - The Jobs list has a Took column too, and its Last run column is now called Last started, since that is the time it shows.

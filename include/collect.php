@@ -54,12 +54,31 @@ function bc_appdata_base()
 }
 
 /** Where Backup Check keeps its own state. Never on the array; falls back to RAM rather than flash. */
+// Is $path an existing folder on a mounted disk or pool under /mnt (not the RAM root filesystem)?
+function bc_on_mount($path)
+{
+    if (!is_dir($path)) return false;
+    $best = ''; $type = '';
+    foreach (@file('/proc/mounts', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+        $f = explode(' ', $l);
+        if (count($f) < 3) continue;
+        $mp = str_replace('\040', ' ', $f[1]);
+        if ($mp !== '/' && strpos(rtrim($path, '/') . '/', rtrim($mp, '/') . '/') === 0 && strlen($mp) > strlen($best)) { $best = $mp; $type = $f[2]; }
+    }
+    return strpos($best, '/mnt/') === 0 && !in_array($type, ['rootfs', 'tmpfs', 'ramfs'], true);
+}
+
 function bc_state_dir($create = true)
 {
     $base = bc_appdata_base();
     $dir  = rtrim($base, '/') . '/backup-check';
     if (strpos($dir, '/mnt/user/') === 0 || preg_match('#^/mnt/disk\d+/#', $dir)) {
         $dir = '/tmp/backup-check';      // array path: don't keep a disk spinning; RAM is the safe fallback
+    } elseif (!bc_on_mount(rtrim($base, '/'))) {
+        // The pool isn't mounted (at boot, while plugins install, or with the array stopped): its
+        // folder under /mnt is then a bare folder in RAM, and writing there could keep the pool from
+        // mounting. Use RAM instead until it's there.
+        $dir = '/tmp/backup-check';
     }
     if ($create && !is_dir($dir)) @mkdir($dir, 0755, true);
     return $dir;
